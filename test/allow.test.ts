@@ -207,6 +207,50 @@ b=2, c=3 -> <true>`.trim())
   })
 
 
+  test('present-only-under-star', async () => {
+    // A glob or an exact value never allows an object or an array, even
+    // one that would match the text that stands for it.
+    const seneca = Seneca({ legacy: false, log: 'silent' })
+      .use(Allow, {
+        check: [
+          'role:note,group:"?*"',
+          'role:note,kind:"*present"',
+          'role:note,label:""',
+          'role:note,tag:*,owner:alice',
+        ],
+        wrap: ['role:note']
+      })
+      .message('role:note', async (m: any) => ({ k: 'note' }))
+    await seneca.ready()
+
+    expect(await seneca.post('role:note', { group: 'admin' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { group: {} }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    await expect(seneca.post('role:note', { group: ['admin'] }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    expect(await seneca.post('role:note', { kind: 'is-present' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { kind: { a: 1 } }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    expect(await seneca.post('role:note', { label: '' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { label: [] }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    // An object under '*' with every other value matching, and not
+    // otherwise.
+    expect(await seneca.post('role:note', { tag: ['a'], owner: 'alice' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { tag: ['a'], owner: 'bob' }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    await expect(seneca.post('role:note', { tag: ['a'], owner: { n: 'alice' } }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+  })
+
+
   test('debug', async () => {
     const seneca = Seneca({ legacy: false })
       .test()
