@@ -11,6 +11,12 @@ const defaults = {
     wrap: [],
     debug: false,
 };
+// The text that stands in the subject for a value that is an object or an
+// array. Seneca's router matches a check only to a string, a number or a
+// boolean, so such a value, a principal object for one, would match no
+// check, not even '*'. Put in as this text, it is present: a '*' check
+// matches it, and an exact value or a glob does not, as no check names it.
+const PRESENT = '\u0000seneca-allow:present';
 function Allow(options) {
     const seneca = this;
     const Patrun = seneca.util.Patrun;
@@ -53,12 +59,11 @@ function Allow(options) {
     function check(allowed, msg, meta) {
         let candidate = {};
         for (let keypath of keypaths) {
-            if (keypath.startsWith('custom$.')) {
-                candidate[keypath] = hoek_1.default.reach(meta.custom, keypath.substring(8));
-            }
-            else {
-                candidate[keypath] = hoek_1.default.reach(msg, keypath);
-            }
+            let value = keypath.startsWith('custom$.') ?
+                hoek_1.default.reach(meta.custom, keypath.substring(8)) :
+                hoek_1.default.reach(msg, keypath);
+            candidate[keypath] = null != value && 'object' === typeof value ?
+                PRESENT : value;
         }
         let result = allowed.find(candidate);
         if (options.debug) {
