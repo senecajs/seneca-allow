@@ -152,6 +152,105 @@ b=2, c=3 -> <true>`.trim())
   })
 
 
+  test('present', async () => {
+    const seneca = Seneca({ legacy: false, log: 'silent' })
+      .use(Allow, {
+        check: [
+          'role:user,"custom$.principal":*',
+          'role:post,tags:*',
+          'role:note,owner:alice',
+          'role:note,group:"a*"',
+        ],
+        wrap: [
+          'role:user',
+          'role:post',
+          'role:note',
+        ]
+      })
+      .message('role:user', async (m: any) => ({ k: 'user' }))
+      .message('role:post', async (m: any) => ({ k: 'post' }))
+      .message('role:note', async (m: any) => ({ k: 'note' }))
+    await seneca.ready()
+
+    // An object or an array is present, so a '*' check matches it.
+    let principal = seneca.delegate({}, { custom: { principal: { id: 'p1' } } })
+    expect(await principal.post('role:user')).toEqual({ k: 'user' })
+    await expect(seneca.post('role:user'))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    expect(await seneca.post('role:post', { tags: ['a', 'b'] }))
+      .toEqual({ k: 'post' })
+    expect(await seneca.post('role:post', { tags: [] }))
+      .toEqual({ k: 'post' })
+    expect(await seneca.post('role:post', { tags: 'a' }))
+      .toEqual({ k: 'post' })
+    await expect(seneca.post('role:post'))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    await expect(seneca.post('role:post', { tags: null }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    // An exact value or a glob matches only a string, a number or a
+    // boolean, never an object or an array.
+    expect(await seneca.post('role:note', { owner: 'alice' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { owner: { name: 'alice' } }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    expect(await seneca.post('role:note', { group: 'admin' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { group: ['admin'] }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    const allowed = seneca.export('Allow/allowed')
+    const check = seneca.export('Allow/check')
+    expect(check(allowed, { role: 'post', tags: { a: 1 } }, {})).toBe(true)
+    expect(check(allowed, { role: 'note', owner: ['alice'] }, {})).toBe(false)
+  })
+
+
+  test('present-only-under-star', async () => {
+    // A glob or an exact value never allows an object or an array, even
+    // one that would match the text that stands for it.
+    const seneca = Seneca({ legacy: false, log: 'silent' })
+      .use(Allow, {
+        check: [
+          'role:note,group:"?*"',
+          'role:note,kind:"*present"',
+          'role:note,label:""',
+          'role:note,tag:*,owner:alice',
+        ],
+        wrap: ['role:note']
+      })
+      .message('role:note', async (m: any) => ({ k: 'note' }))
+    await seneca.ready()
+
+    expect(await seneca.post('role:note', { group: 'admin' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { group: {} }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    await expect(seneca.post('role:note', { group: ['admin'] }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    expect(await seneca.post('role:note', { kind: 'is-present' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { kind: { a: 1 } }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    expect(await seneca.post('role:note', { label: '' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { label: [] }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+
+    // An object under '*' with every other value matching, and not
+    // otherwise.
+    expect(await seneca.post('role:note', { tag: ['a'], owner: 'alice' }))
+      .toEqual({ k: 'note' })
+    await expect(seneca.post('role:note', { tag: ['a'], owner: 'bob' }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+    await expect(seneca.post('role:note', { tag: ['a'], owner: { n: 'alice' } }))
+      .rejects.toMatchObject({ code: 'not_allowed' })
+  })
+
+
   test('debug', async () => {
     const seneca = Seneca({ legacy: false })
       .test()

@@ -22,6 +22,14 @@ const defaults = {
 export type AllowOptions = Partial<Options>
 
 
+// The text that stands in the subject for a value that is an object or an
+// array. Seneca's router matches a check only to a string, a number or a
+// boolean, so such a value, a principal object for one, would match no
+// check, not even '*'. Put in as this text, it is present to the router,
+// and check() then allows it only under a check that has '*' there.
+const PRESENT = '\u0000seneca-allow:present'
+
+
 
 function Allow(this: any, options: any) {
   const seneca: any = this
@@ -29,11 +37,16 @@ function Allow(this: any, options: any) {
   const Jsonic = seneca.util.Jsonic
   const allowed = new Patrun({ gex: true })
 
+  // The same checks, each with itself as its data, to tell which checks a
+  // call that has an object or an array value matches.
+  const checks = new Patrun({ gex: true })
+
   let checkpats: any[] = options.check
   let keypaths: string[] = []
   for (let i = 0; i < checkpats.length; i++) {
     let pat = Jsonic(checkpats[i])
     allowed.add(pat, true)
+    checks.add(pat, pat)
     keypaths = keypaths.concat(Object.keys(pat))
   }
 
@@ -71,15 +84,30 @@ function Allow(this: any, options: any) {
 
   function check(allowed: typeof Patrun, msg: any, meta: any): boolean {
     let candidate: any = {}
+
+    // The key paths whose value is an object or an array.
+    let objects: string[] = []
+
     for (let keypath of keypaths) {
-      if (keypath.startsWith('custom$.')) {
-        candidate[keypath] = Hoek.reach(meta.custom, keypath.substring(8))
+      let value = keypath.startsWith('custom$.') ?
+        Hoek.reach(meta.custom, keypath.substring(8)) :
+        Hoek.reach(msg, keypath)
+      if (null != value && 'object' === typeof value) {
+        candidate[keypath] = PRESENT
+        objects.push(keypath)
       }
       else {
-        candidate[keypath] = Hoek.reach(msg, keypath)
+        candidate[keypath] = value
       }
     }
-    let result = allowed.find(candidate)
+
+    // An object or an array is allowed only under a check that has '*'
+    // there, or nothing: never by an exact value or a glob, even one that
+    // matches the text PRESENT, such as '?*'.
+    let result = 0 === objects.length ? allowed.find(candidate) :
+      checks.find(candidate, false, true).some((pat: any) =>
+        objects.every((keypath) =>
+          undefined === pat[keypath] || '*' === pat[keypath]))
     if (options.debug) {
       console.log('ALLOW-CANDIDATE', candidate, result, meta, msg)
     }

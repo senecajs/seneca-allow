@@ -16,3 +16,12 @@ git history.
   so `require('@seneca/allow')` failed on case-sensitive file systems
   such as Linux. `main` and `types` now name `dist/allow.js` and
   `dist/allow.d.ts`, and the build output in `dist/` is committed.
+* A `*` check matches a value that is an object or an array, as with
+  Seneca 3. Seneca 4's router matches a pattern only to a string, a
+  number or a boolean, so a check such as
+  `role:user,"custom$.principal":*` denied every call whose principal was
+  an object. Such a value now counts as present: a `*` check matches it,
+  and an exact value or a glob does not.
+* A check whose own value is a list, such as `ids:[1,2]`, makes the
+  plugin fail to load, which stops Seneca. With Seneca 3 it matched the
+  text `1,2`.

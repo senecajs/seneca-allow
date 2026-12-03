@@ -27,6 +27,19 @@ require('seneca')()
 
 See [test/](test/) for more usage examples.
 
+## Checks
+
+The `check` option lists the patterns of the calls that are allowed, and
+the `wrap` option the actions that are checked. A key of a check may be a
+path into the message, such as `"a.b"`, or into the call's custom data,
+such as `"custom$.principal.group"`.
+
+A value of `*` asks only that the call has a value there: a string, a
+number, a boolean, an object or an array. Any other value, exact or a
+glob, matches only a string, a number or a boolean. A check whose own
+value is an object or a list makes the plugin fail to load, which stops
+Seneca.
+
 ## Motivation
 
 A [Seneca.js](http://senecajs.org) plugin.
