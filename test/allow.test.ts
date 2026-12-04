@@ -1,4 +1,6 @@
 
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
 
 import Allow from '../src/allow'
 
@@ -6,6 +8,13 @@ import Seneca from 'seneca'
 import SenecaMsgTest from 'seneca-msg-test'
 
 import AllowMessages from './allow.messages'
+
+
+// The values Seneca parses from a pattern string, such as a:{b:1} in
+// 'x:1,a:{b:1}', are objects with a null prototype.
+function np(obj: any) {
+  return Object.assign(Object.create(null), obj)
+}
 
 
 
@@ -34,17 +43,17 @@ describe('allow', () => {
     await seneca.ready()
 
     const allowed = seneca.export('Allow/allowed')
-    expect('' + allowed).toEqual(`
+    assert.equal('' + allowed, `
 a=1 -> <true>
 b=2, c=3 -> <true>`.trim())
 
     const check = seneca.export('Allow/check')
 
-    expect(check(allowed, { a: 1 }, {})).toBe(true)
-    expect(check(allowed, { a: 2 }, {})).toBe(false)
-    expect(check(allowed, { b: 2, c: 3 }, {})).toBe(true)
-    expect(check(allowed, { b: 2, c: 4 }, {})).toBe(false)
-    expect(check(allowed, { a: 1, b: 2, c: 4 }, {})).toBe(true)
+    assert.equal(check(allowed, { a: 1 }, {}), true)
+    assert.equal(check(allowed, { a: 2 }, {}), false)
+    assert.equal(check(allowed, { b: 2, c: 3 }, {}), true)
+    assert.equal(check(allowed, { b: 2, c: 4 }, {}), false)
+    assert.equal(check(allowed, { a: 1, b: 2, c: 4 }, {}), true)
 
   })
 
@@ -70,15 +79,19 @@ b=2, c=3 -> <true>`.trim())
     // console.log(seneca.find('x:1'))
 
 
-    expect(await seneca.post('x:1,a:1')).toEqual({ k: 11, a: 1 })
-    await expect(seneca.post('x:1,a:2')).rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('x:1,a:1'),
+      { k: 11, a: 1, b: undefined, c: undefined })
+    await assert.rejects(seneca.post('x:1,a:2'), { code: 'not_allowed' })
 
-    expect(await seneca.post('y:2,a:1')).toEqual({ k: 22, a: 1 })
-    expect(await seneca.post('y:2,b:2,c:3'))
-      .toEqual({ k: 22, b: 2, c: 3, a: undefined })
+    assert.deepEqual(await seneca.post('y:2,a:1'),
+      { k: 22, a: 1, b: undefined, c: undefined })
+    assert.deepEqual(await seneca.post('y:2,b:2,c:3'),
+      { k: 22, b: 2, c: 3, a: undefined })
 
-    expect(await seneca.post('z:3,a:1')).toEqual({ k: 33, a: 1 })
-    expect(await seneca.post('z:3,a:2')).toEqual({ k: 33, a: 2 })
+    assert.deepEqual(await seneca.post('z:3,a:1'),
+      { k: 33, a: 1, b: undefined, c: undefined })
+    assert.deepEqual(await seneca.post('z:3,a:2'),
+      { k: 33, a: 2, b: undefined, c: undefined })
 
   })
 
@@ -98,15 +111,15 @@ b=2, c=3 -> <true>`.trim())
       .message('y:2', async (m: any) => ({ k: 22, a: m.a, c: m.c, }))
     await seneca.ready()
 
-    expect(await seneca.post('x:1,a:{b:1},c:{d:{e:2}}'))
-      .toEqual({ k: 11, a: { b: 1 }, c: { d: { e: 2 } } })
-    await expect(seneca.post('x:1,a:{b:1},c:{d:{e:3}}'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('x:1,a:{b:1},c:{d:{e:2}}'),
+      { k: 11, a: np({ b: 1 }), c: np({ d: np({ e: 2 }) }) })
+    await assert.rejects(seneca.post('x:1,a:{b:1},c:{d:{e:3}}'),
+      { code: 'not_allowed' })
 
-    expect(await seneca.post('y:2,a:{b:1},c:{d:{e:2}}'))
-      .toEqual({ k: 22, a: { b: 1 }, c: { d: { e: 2 } } })
-    expect(await seneca.post('y:2,a:{b:1},c:{d:{e:3}}'))
-      .toEqual({ k: 22, a: { b: 1 }, c: { d: { e: 3 } } })
+    assert.deepEqual(await seneca.post('y:2,a:{b:1},c:{d:{e:2}}'),
+      { k: 22, a: np({ b: 1 }), c: np({ d: np({ e: 2 }) }) })
+    assert.deepEqual(await seneca.post('y:2,a:{b:1},c:{d:{e:3}}'),
+      { k: 22, a: np({ b: 1 }), c: np({ d: np({ e: 3 }) }) })
   })
 
 
@@ -128,27 +141,27 @@ b=2, c=3 -> <true>`.trim())
 
     let delegate = seneca.delegate({}, { custom: { foo: 9 } })
 
-    expect(await delegate.post('x:1,a:{b:1},c:{d:{e:2}}'))
-      .toEqual({ k: 11, a: { b: 1 }, c: { d: { e: 2 } } })
+    assert.deepEqual(await delegate.post('x:1,a:{b:1},c:{d:{e:2}}'),
+      { k: 11, a: np({ b: 1 }), c: np({ d: np({ e: 2 }) }) })
 
-    await expect(delegate.post('x:1,a:{b:1},c:{d:{e:3}}'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    await assert.rejects(delegate.post('x:1,a:{b:1},c:{d:{e:3}}'),
+      { code: 'not_allowed' })
 
-    await expect(seneca.post('x:1,a:{b:1},c:{d:{e:2}}'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
-    await expect(seneca.post('x:1,a:{b:1},c:{d:{e:3}}'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    await assert.rejects(seneca.post('x:1,a:{b:1},c:{d:{e:2}}'),
+      { code: 'not_allowed' })
+    await assert.rejects(seneca.post('x:1,a:{b:1},c:{d:{e:3}}'),
+      { code: 'not_allowed' })
 
     let denied = seneca.delegate({}, { custom: { foo: 8 } })
-    await expect(denied.post('x:1,a:{b:1},c:{d:{e:2}}', { custom$: { foo: 9 } }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    await assert.rejects(denied.post('x:1,a:{b:1},c:{d:{e:2}}', { custom$: { foo: 9 } }),
+      { code: 'not_allowed' })
 
 
 
-    expect(await delegate.post('y:2,a:{b:1},c:{d:{e:2}}'))
-      .toEqual({ k: 22, a: { b: 1 }, c: { d: { e: 2 } } })
-    expect(await delegate.post('y:2,a:{b:1},c:{d:{e:3}}'))
-      .toEqual({ k: 22, a: { b: 1 }, c: { d: { e: 3 } } })
+    assert.deepEqual(await delegate.post('y:2,a:{b:1},c:{d:{e:2}}'),
+      { k: 22, a: np({ b: 1 }), c: np({ d: np({ e: 2 }) }) })
+    assert.deepEqual(await delegate.post('y:2,a:{b:1},c:{d:{e:3}}'),
+      { k: 22, a: np({ b: 1 }), c: np({ d: np({ e: 3 }) }) })
   })
 
 
@@ -174,36 +187,36 @@ b=2, c=3 -> <true>`.trim())
 
     // An object or an array is present, so a '*' check matches it.
     let principal = seneca.delegate({}, { custom: { principal: { id: 'p1' } } })
-    expect(await principal.post('role:user')).toEqual({ k: 'user' })
-    await expect(seneca.post('role:user'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await principal.post('role:user'), { k: 'user' })
+    await assert.rejects(seneca.post('role:user'),
+      { code: 'not_allowed' })
 
-    expect(await seneca.post('role:post', { tags: ['a', 'b'] }))
-      .toEqual({ k: 'post' })
-    expect(await seneca.post('role:post', { tags: [] }))
-      .toEqual({ k: 'post' })
-    expect(await seneca.post('role:post', { tags: 'a' }))
-      .toEqual({ k: 'post' })
-    await expect(seneca.post('role:post'))
-      .rejects.toMatchObject({ code: 'not_allowed' })
-    await expect(seneca.post('role:post', { tags: null }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:post', { tags: ['a', 'b'] }),
+      { k: 'post' })
+    assert.deepEqual(await seneca.post('role:post', { tags: [] }),
+      { k: 'post' })
+    assert.deepEqual(await seneca.post('role:post', { tags: 'a' }),
+      { k: 'post' })
+    await assert.rejects(seneca.post('role:post'),
+      { code: 'not_allowed' })
+    await assert.rejects(seneca.post('role:post', { tags: null }),
+      { code: 'not_allowed' })
 
     // An exact value or a glob matches only a string, a number or a
     // boolean, never an object or an array.
-    expect(await seneca.post('role:note', { owner: 'alice' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { owner: { name: 'alice' } }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
-    expect(await seneca.post('role:note', { group: 'admin' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { group: ['admin'] }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { owner: 'alice' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { owner: { name: 'alice' } }),
+      { code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { group: 'admin' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { group: ['admin'] }),
+      { code: 'not_allowed' })
 
     const allowed = seneca.export('Allow/allowed')
     const check = seneca.export('Allow/check')
-    expect(check(allowed, { role: 'post', tags: { a: 1 } }, {})).toBe(true)
-    expect(check(allowed, { role: 'note', owner: ['alice'] }, {})).toBe(false)
+    assert.equal(check(allowed, { role: 'post', tags: { a: 1 } }, {}), true)
+    assert.equal(check(allowed, { role: 'note', owner: ['alice'] }, {}), false)
   })
 
 
@@ -223,31 +236,31 @@ b=2, c=3 -> <true>`.trim())
       .message('role:note', async (m: any) => ({ k: 'note' }))
     await seneca.ready()
 
-    expect(await seneca.post('role:note', { group: 'admin' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { group: {} }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
-    await expect(seneca.post('role:note', { group: ['admin'] }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { group: 'admin' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { group: {} }),
+      { code: 'not_allowed' })
+    await assert.rejects(seneca.post('role:note', { group: ['admin'] }),
+      { code: 'not_allowed' })
 
-    expect(await seneca.post('role:note', { kind: 'is-present' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { kind: { a: 1 } }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { kind: 'is-present' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { kind: { a: 1 } }),
+      { code: 'not_allowed' })
 
-    expect(await seneca.post('role:note', { label: '' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { label: [] }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { label: '' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { label: [] }),
+      { code: 'not_allowed' })
 
     // An object under '*' with every other value matching, and not
     // otherwise.
-    expect(await seneca.post('role:note', { tag: ['a'], owner: 'alice' }))
-      .toEqual({ k: 'note' })
-    await expect(seneca.post('role:note', { tag: ['a'], owner: 'bob' }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
-    await expect(seneca.post('role:note', { tag: ['a'], owner: { n: 'alice' } }))
-      .rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('role:note', { tag: ['a'], owner: 'alice' }),
+      { k: 'note' })
+    await assert.rejects(seneca.post('role:note', { tag: ['a'], owner: 'bob' }),
+      { code: 'not_allowed' })
+    await assert.rejects(seneca.post('role:note', { tag: ['a'], owner: { n: 'alice' } }),
+      { code: 'not_allowed' })
   })
 
 
@@ -268,9 +281,9 @@ b=2, c=3 -> <true>`.trim())
 
     await seneca.ready()
 
-    expect(await seneca.post('x:1,a:1')).toEqual({ k: 11, a: 1 })
-    await expect(seneca.post('x:1,a:2')).rejects.toMatchObject({ code: 'not_allowed' })
+    assert.deepEqual(await seneca.post('x:1,a:1'),
+      { k: 11, a: 1, b: undefined, c: undefined })
+    await assert.rejects(seneca.post('x:1,a:2'), { code: 'not_allowed' })
   })
 
 })
-

@@ -25,3 +25,14 @@ git history.
 * A check whose own value is a list, such as `ids:[1,2]`, makes the
   plugin fail to load, which stops Seneca. With Seneca 3 it matched the
   text `1,2`.
+* Tests run on the Node.js test runner (`node:test`) with
+  `node:assert/strict` instead of jest 29. They stay in TypeScript:
+  `npm test` compiles them with `src/` into `dist-test/` (`tsc -p test`,
+  ignored by git) and runs them. The 9 tests and their checks are the
+  same. `toEqual` is `deepEqual`, which also checks keys whose value is
+  `undefined` and null prototypes, so the expected results now list
+  them. A denied call is checked with `assert.rejects` and the code
+  `not_allowed`. `npm test` prints a coverage report of `src/`, as jest
+  did, with no threshold. jest, `@types/jest`, esbuild, esbuild-jest,
+  `jest.config.js` and the `test-watch` script are removed. The
+  repository has an `.nvmrc` that selects Node.js 24.
