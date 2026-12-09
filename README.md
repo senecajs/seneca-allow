@@ -54,15 +54,24 @@ If you're using this module and need help, you can:
 
 ## API
 
-### Options
+<!--START:options-->
 
-_None._
+
+## Options
+
+* `check` : array
+* `wrap` : array
+* `debug` : boolean <i><small>false</small></i>
+
 
 <!--END:options-->
 
 <!--START:action-list-->
 
-### Action Patterns
+
+## Action Patterns
+
+
 
 <!--END:action-list-->
 
