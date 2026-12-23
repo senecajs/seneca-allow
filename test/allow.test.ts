@@ -264,6 +264,30 @@ b=2, c=3 -> <true>`.trim())
   })
 
 
+  test('typed-values', async () => {
+    // A value of a check keeps its type, and a glob matches only strings.
+    const seneca = Seneca({ legacy: false, log: 'silent' })
+      .use(Allow, {
+        check: ['role:a,level:1', 'role:b,level:"1"', 'role:c,level:1*'],
+        wrap: ['role:*,x:1']
+      })
+      .message('role:a,x:1', async () => ({ k: 'a' }))
+      .message('role:b,x:1', async () => ({ k: 'b' }))
+      .message('role:c,x:1', async () => ({ k: 'c' }))
+    await seneca.ready()
+
+    const denied = { code: 'not_allowed' }
+    assert.deepEqual(await seneca.post('role:a,x:1', { level: 1 }), { k: 'a' })
+    await assert.rejects(seneca.post('role:a,x:1', { level: '1' }), denied)
+
+    assert.deepEqual(await seneca.post('role:b,x:1', { level: '1' }), { k: 'b' })
+    await assert.rejects(seneca.post('role:b,x:1', { level: 1 }), denied)
+
+    assert.deepEqual(await seneca.post('role:c,x:1', { level: '12' }), { k: 'c' })
+    await assert.rejects(seneca.post('role:c,x:1', { level: 12 }), denied)
+  })
+
+
   test('debug', async () => {
     const seneca = Seneca({ legacy: false })
       .test()

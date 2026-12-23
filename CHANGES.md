@@ -36,3 +36,9 @@ git history.
   did, with no threshold. jest, `@types/jest`, esbuild, esbuild-jest,
   `jest.config.js` and the `test-watch` script are removed. The
   repository has an `.nvmrc` that selects Node.js 24.
+* The values of a check keep their type, as pattern values do on Seneca 4.
+  A check `level:1` allows a call with the number `1`, and denies one with
+  the string `'1'`, which Seneca 3 allowed. Write `level:"1"` to allow the
+  string. Look for checks with a number, `true` or `false` where the value
+  comes from text, such as a header or a token claim. A glob matches only
+  strings, and a check with a `null` value makes the plugin fail to load.
