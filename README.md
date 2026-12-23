@@ -35,10 +35,11 @@ path into the message, such as `"a.b"`, or into the call's custom data,
 such as `"custom$.principal.group"`.
 
 A value of `*` asks only that the call has a value there: a string, a
-number, a boolean, an object or an array. Any other value, exact or a
-glob, matches only a string, a number or a boolean. A check whose own
-value is an object or a list makes the plugin fail to load, which stops
-Seneca.
+number, a boolean, an object or an array. An exact value matches only the
+same value of the same type: `level:1` allows the number `1` and not the
+string `'1'`, which `level:"1"` allows. A glob, such as `team*`, matches
+only strings. A check whose own value is an object or a list, or is
+`null`, makes the plugin fail to load, which stops Seneca.
 
 ## Motivation
 

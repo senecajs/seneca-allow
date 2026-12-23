@@ -80,7 +80,7 @@ function Allow(options) {
         // there, or nothing: never by an exact value or a glob, even one that
         // matches the text PRESENT, such as '?*'.
         let result = 0 === objects.length ? allowed.find(candidate) :
-            checks.find(candidate, false, true).some((pat) => objects.every((keypath) => undefined === pat[keypath] || '*' === pat[keypath]));
+            checks.collect(candidate).some((pat) => objects.every((keypath) => undefined === pat[keypath] || '*' === pat[keypath]));
         if (options.debug) {
             console.log('ALLOW-CANDIDATE', candidate, result, meta, msg);
         }

@@ -105,7 +105,7 @@ function Allow(this: any, options: any) {
     // there, or nothing: never by an exact value or a glob, even one that
     // matches the text PRESENT, such as '?*'.
     let result = 0 === objects.length ? allowed.find(candidate) :
-      checks.find(candidate, false, true).some((pat: any) =>
+      checks.collect(candidate).some((pat: any) =>
         objects.every((keypath) =>
           undefined === pat[keypath] || '*' === pat[keypath]))
     if (options.debug) {
